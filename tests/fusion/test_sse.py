@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 import pytest
 
 from fusion import Event, Fusion, Get, Http, Inject, NotFound, Object, Response, factory
-from fusion.responses import KEEPALIVE_FRAME, EventStream, encode_event
+from fusion.binding import stream_arms
+from fusion.responses import KEEPALIVE_FRAME, Comment, EventStream, encode_event
 
 from .conftest import client_for
 
@@ -231,3 +232,50 @@ async def test_a_broken_receive_channel_is_not_treated_as_a_disconnect():
 
     with pytest.raises(OSError, match="transport gone"):
         await collect(EventStream(source()), receive)
+
+
+# --- comments ----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_comment_yielded_first_starts_the_stream_before_any_event():
+    """Pre-flight checks done, the handler opens the stream while it waits for its first event."""
+    opened = asyncio.Event()
+
+    async def source() -> AsyncIterator[typing.Any]:
+        yield Comment()
+        await opened.wait()
+        yield Event(data=Tick(n=0))
+
+    sent: list[dict] = []
+
+    async def send(message):
+        sent.append(message)
+        if message["type"] == "http.response.body" and message["body"] == KEEPALIVE_FRAME:
+            opened.set()
+
+    async def receive():
+        await asyncio.sleep(3600)
+        return {"type": "http.disconnect"}  # pragma: no cover
+
+    await asyncio.wait_for(EventStream(source())({}, receive, send), 1)
+
+    assert [m["type"] for m in sent[:2]] == ["http.response.start", "http.response.body"]
+    assert sent[0]["status"] == 200
+    assert sent[1]["body"] == KEEPALIVE_FRAME
+
+
+def test_a_comment_is_framed_as_an_sse_comment():
+    assert encode_event(Comment()) == b":\n\n"
+    assert encode_event(Comment(text="waiting")) == b": waiting\n\n"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r", "\r\n"])
+def test_a_line_break_in_a_comment_cannot_start_an_event(newline: str):
+    text = f"waiting{newline}{newline}data: forged"
+    assert encode_event(Comment(text=text)) == b": waiting\n: \n: data: forged\n\n"
+
+
+def test_a_comment_is_not_a_documented_payload():
+    arms = stream_arms(AsyncIterator[Event[Tick] | Comment | NotFound])
+    assert arms == [(200, Tick, True), (404, None, False)]

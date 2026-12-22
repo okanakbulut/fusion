@@ -9,6 +9,7 @@ from .protocols import Authorizer
 from .request import Request
 from .responses import (
     BadRequest,
+    Comment,
     Created,
     Event,
     EventStream,
