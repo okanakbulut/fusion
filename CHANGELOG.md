@@ -1,3 +1,9 @@
+## v0.14.0 (2026-12-22)
+
+### Feat
+
+- Comment opens an event stream before its first event
+
 ## v0.13.1 (2026-09-05)
 
 ### Fix
