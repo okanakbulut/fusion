@@ -14,7 +14,7 @@ import msgspec
 from .context import current
 from .exceptions import ValidationException
 from .resolvers import MISSING, Resolver, build_resolvers
-from .responses import FieldError, Problem
+from .responses import Comment, FieldError, Problem
 from .security import ROLES_ATTRIBUTE
 from .types import Transport
 
@@ -227,6 +227,8 @@ def stream_arms(annotation: typing.Any) -> list[tuple[int, typing.Any, bool]]:
         origin = typing.get_origin(arm) or arm
         if isinstance(origin, type) and issubclass(origin, Problem):
             found.append((origin.status_code, None, False))
+            continue
+        if origin is Comment:
             continue
         # ``Event[Tick]`` carries its payload as a type argument; a bare object is
         # yielded as a data-only event and is its own payload.

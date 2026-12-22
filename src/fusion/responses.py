@@ -161,8 +161,25 @@ class Event[T](Object):
     retry: int | None = None
 
 
+class Comment(Object):
+    """An SSE comment: ignored by clients, and the stream's first message if yielded first.
+
+    Yield one once the handler's pre-flight checks have passed, to send the
+    headers before the first event is ready. Until then a yielded ``Problem``
+    still becomes an ordinary error response.
+    """
+
+    text: str = ""
+
+
 def encode_event(item: typing.Any) -> bytes:
     """Frame one item as an SSE block."""
+    if isinstance(item, Comment):
+        if not item.text:
+            return KEEPALIVE_FRAME
+        # A bare line break would end the comment and let its text start an event.
+        text = item.text.replace("\r\n", "\n").replace("\r", "\n")
+        return "".join(f": {line}\n" for line in text.split("\n")).encode() + b"\n"
     if not isinstance(item, Event):
         item = Event(data=item)
 

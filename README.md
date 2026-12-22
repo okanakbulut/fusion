@@ -320,6 +320,10 @@ Everything before the first `yield` is pre-flight:
 data-only event. With `keepalive` set, Fusion emits SSE comments while idle so proxies do not reap
 the connection, and cancels the generator when the client disconnects.
 
+Nothing is sent until the first item is ready, so a handler can still answer with a `Problem`. To open
+the stream sooner, yield a `Comment()` (from `fusion`) once its checks have passed: clients ignore it,
+but the headers go out at once.
+
 > Because an ASGI `receive()` has a single consumer, a handler that both reads a request body and
 > then streams must read the body **before** the first `yield`.
 
